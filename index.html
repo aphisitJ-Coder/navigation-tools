@@ -4,90 +4,478 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AMCOL Navigation Dashboard</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;700&family=Sarabun:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Chakra Petch', 'Sarabun', sans-serif; }
-        .nav-active { @apply bg-blue-600 text-white shadow-lg; }
-        iframe { width: 100%; height: 85vh; border: none; }
+/* ===== AMCOL Nav-Tools design tokens (Swiss minimal · navy) ===== */
+:root {
+    color-scheme: light;
+    --bg: #F3F6F9;
+    --surface: #FFFFFF;
+    --surface-2: #F1F5F9;
+    --border: #DDE4EC;
+    --border-strong: #C3CDD8;
+    --text: #0F172A;
+    --text-muted: #4F5D72;
+    --primary: #1E3A5F;
+    --primary-hover: #15304F;
+    --on-primary: #FFFFFF;
+    --accent: #2563EB;
+    --ring: #2563EB;
+    --ic: #2563EB;   --ic-soft: #EAF1FF;
+    --fc: #7C3AED;   --fc-soft: #F3EDFF;
+    --dist: #047857; --dist-soft: #E6F6EF;
+    --ok: #047857;  --ok-bg: #ECFDF5;  --ok-border: #A7E3C8;
+    --bad: #B91C1C; --bad-bg: #FEF2F2; --bad-border: #F5C2C2;
+    --warn: #92400E; --warn-bg: #FFFBEB; --warn-border: #F3D59E;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px -12px rgba(15, 23, 42, .14);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --bg: #0A111E;
+        --surface: #101A2C;
+        --surface-2: #0C1524;
+        --border: #1F2D44;
+        --border-strong: #31435F;
+        --text: #E5ECF5;
+        --text-muted: #9DAABD;
+        --primary: #2563EB;
+        --primary-hover: #1D4ED8;
+        --on-primary: #FFFFFF;
+        --accent: #6AA8FF;
+        --ring: #6AA8FF;
+        --ic: #7DB2FF;   --ic-soft: rgba(96, 165, 250, .13);
+        --fc: #B79CFF;   --fc-soft: rgba(167, 139, 250, .14);
+        --dist: #4ADE9F; --dist-soft: rgba(52, 211, 153, .12);
+        --ok: #6EE7B7;  --ok-bg: rgba(16, 185, 129, .10); --ok-border: rgba(52, 211, 153, .35);
+        --bad: #FCA5A5; --bad-bg: rgba(239, 68, 68, .10); --bad-border: rgba(248, 113, 113, .38);
+        --warn: #FCD34D; --warn-bg: rgba(245, 158, 11, .10); --warn-border: rgba(251, 191, 36, .35);
+        --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -14px rgba(0, 0, 0, .6);
+    }
+}
+
+/* ===== Base ===== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+html.embedded body { min-height: 0; background: transparent; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i-lg { width: 22px; height: 22px; }
+
+/* ===== Layout ===== */
+.page { max-width: 960px; margin: 0 auto; padding: 32px 16px 48px; }
+html.embedded .page { padding: 8px 16px 24px; }
+.page-head { margin-bottom: 24px; }
+.eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent);
+}
+.eyebrow .i { width: 15px; height: 15px; }
+h1 { margin: 6px 0 6px; font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2rem); line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.lead { color: var(--text-muted); max-width: 62ch; }
+
+.grid { display: grid; gap: 16px; }
+@media (min-width: 720px) {
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.mt { margin-top: 16px; }
+
+/* ===== Cards ===== */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+}
+@media (min-width: 720px) { .card { padding: 24px; } }
+.card-title { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 1.0625rem; font-weight: 600; }
+.card-title small { font-weight: 500; color: var(--text-muted); font-size: .875rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.card-head .card-title { margin-bottom: 0; }
+.chip {
+    display: inline-grid; place-items: center; flex: none;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--surface-2); color: var(--text-muted);
+}
+.chip.a, .chip.ic { background: var(--ic-soft); color: var(--ic); }
+.chip.b, .chip.dist { background: var(--dist-soft); color: var(--dist); }
+.chip.fc { background: var(--fc-soft); color: var(--fc); }
+
+/* ===== Form controls ===== */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.coord + .coord, .field + .field { margin-top: 16px; }
+.label, .coord legend {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0; margin-bottom: 6px;
+    font-size: .875rem; font-weight: 600; color: var(--text);
+}
+.coord-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; }
+.sub { display: block; margin-bottom: 4px; font-size: .75rem; color: var(--text-muted); }
+
+input[type=number] {
+    width: 100%; height: 46px; padding: 0 12px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+    font: 500 1rem/1 var(--mono); font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield; appearance: textfield;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number]::placeholder { color: var(--text-muted); opacity: .55; }
+input[type=number]:hover { border-color: var(--text-muted); }
+input[type=number]:focus-visible {
+    outline: none; border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 28%, transparent);
+}
+input[aria-invalid=true] {
+    border-color: var(--bad) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent);
+}
+
+.seg {
+    display: inline-flex; height: 46px; padding: 3px; gap: 2px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.seg label {
+    display: grid; place-items: center; min-width: 42px; padding: 0 8px;
+    border-radius: 7px; cursor: pointer; user-select: none;
+    font: 700 .9375rem/1 var(--mono); color: var(--text-muted);
+    transition: background-color .15s ease, color .15s ease;
+}
+.seg label:hover { color: var(--text); }
+.seg input:checked + label { background: var(--primary); color: var(--on-primary); }
+.seg input:focus-visible + label { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.unit-wrap { position: relative; }
+.unit-wrap input { padding-right: 52px; }
+.unit {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font: 600 .875rem/1 var(--mono); color: var(--text-muted); pointer-events: none;
+}
+.answer input[type=number] { height: 56px; font-size: 1.375rem; font-weight: 700; }
+.answer input[type=number]::placeholder { font-weight: 500; opacity: .38; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.dot.ic { color: var(--ic); } .dot.fc { color: var(--fc); } .dot.dist { color: var(--dist); }
+.hint { margin-top: 6px; font-size: .8125rem; color: var(--text-muted); }
+.field-error { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .8125rem; font-weight: 500; color: var(--bad); }
+.field-error .i { width: 15px; height: 15px; }
+
+/* ===== Buttons ===== */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 20px;
+    border: 1px solid transparent; border-radius: 12px;
+    font: 600 1rem/1 var(--font); cursor: pointer; text-decoration: none;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .1s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+.btn-secondary:hover { background: var(--surface-2); }
+.btn-sm { min-height: 44px; padding: 0 14px; font-size: .9375rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.actions .grow { flex: 1 1 220px; }
+
+/* ===== Feedback ===== */
+.banner { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid; border-radius: 12px; }
+.banner .i { width: 24px; height: 24px; margin-top: 1px; }
+.banner-title { font-weight: 700; font-size: 1.0625rem; }
+.banner-text { margin-top: 2px; font-size: .9375rem; color: var(--text); }
+.banner.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+.banner.bad { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad); }
+.banner.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+
+.badge {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    padding: 4px 10px; border: 1px solid; border-radius: 999px;
+    font-size: .8125rem; font-weight: 600;
+}
+.badge .i { width: 14px; height: 14px; stroke-width: 2.5; }
+.badge.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+.badge.bad { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-border); }
+
+.stat { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.stat-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+}
+.stat-value { margin-top: 4px; font: 700 1.5rem/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-value.sm { font-size: 1.125rem; }
+.stat-value.ic { color: var(--ic); } .stat-value.fc { color: var(--fc); } .stat-value.dist { color: var(--dist); }
+
+.empty {
+    display: grid; place-items: center; gap: 10px; text-align: center;
+    padding: 40px 16px; border: 1.5px dashed var(--border-strong); border-radius: 12px;
+    color: var(--text-muted);
+}
+.empty .i { width: 28px; height: 28px; opacity: .7; }
+
+.fade-in { animation: fade-up .28s ease-out both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ===== Formula / solution ===== */
+.formula { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.formula summary {
+    display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px;
+    font-weight: 600; cursor: pointer; list-style: none; border-radius: var(--radius);
+}
+.formula summary::-webkit-details-marker { display: none; }
+.formula summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.formula .chev { margin-left: auto; transition: transform .2s ease; }
+.formula[open] .chev { transform: rotate(180deg); }
+.formula-body { display: grid; gap: 10px; padding: 0 18px 18px; font-size: .9375rem; }
+.formula code {
+    display: block; padding: 10px 12px; border-radius: 8px; overflow-x: auto; white-space: pre;
+    background: var(--surface-2); font: 500 .8125rem/1.7 var(--mono);
+}
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+.steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.steps > li::before {
+    counter-increment: step; content: counter(step);
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--ic-soft); color: var(--ic); font: 700 .8125rem/1 var(--mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+        /* ----- Dashboard ----- */
+        body { display: flex; flex-direction: column; }
+        main { flex: 1; width: 100%; }
+
+        .topbar {
+            position: sticky; top: 0; z-index: 10;
+            background: color-mix(in srgb, var(--surface) 90%, transparent);
+            -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px);
+            border-bottom: 1px solid var(--border);
+        }
+        .topbar-inner {
+            max-width: 992px; margin: 0 auto; padding: 10px 16px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+        }
+        .brand {
+            display: inline-flex; align-items: center; gap: 10px; min-height: 44px; border-radius: 10px;
+            color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: .05em;
+        }
+        .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--primary); color: var(--on-primary); }
+        .brand b { color: var(--accent); }
+        .tabs {
+            display: flex; gap: 4px; padding: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+            background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+        }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1 0 auto;
+            min-height: 44px; padding: 0 14px; border-radius: 9px; white-space: nowrap;
+            color: var(--text-muted); text-decoration: none; font-weight: 600; font-size: .9375rem;
+            transition: background-color .2s ease, color .2s ease;
+        }
+        .tab:hover { color: var(--text); background: var(--surface); }
+        .tab[aria-current=page] { background: var(--primary); color: var(--on-primary); }
+        .brand:focus-visible, .tab:focus-visible, .tool:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+        @media (max-width: 719px) {
+            .tabs { width: 100%; }
+            .tab { padding: 0 10px; gap: 6px; }
+            .hide-sm { display: none; }
+        }
+
+        .hero {
+            position: relative; overflow: hidden; isolation: isolate;
+            padding: 36px 24px; border-radius: 20px; color: #FFFFFF;
+            background: linear-gradient(135deg, #1E3A5F 0%, #142B49 55%, #0E2038 100%);
+            border: 1px solid rgba(255, 255, 255, .06); box-shadow: var(--shadow);
+        }
+        @media (min-width: 720px) { .hero { padding: 48px 40px; } }
+        .hero .eyebrow { color: #9CC3FF; }
+        .hero h1 { margin-top: 10px; font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem); max-width: 18ch; }
+        .hero .lead { color: #C9D6E8; margin-top: 8px; max-width: 46ch; }
+        .hero-art { position: absolute; right: -40px; top: 50%; transform: translateY(-50%); width: 300px; height: 300px; z-index: -1; opacity: .35; }
+        @media (min-width: 720px) { .hero-art { right: 24px; width: 260px; height: 260px; opacity: .9; } }
+
+        .tools { margin-top: 20px; }
+        .tool {
+            display: flex; flex-direction: column; gap: 10px;
+            color: var(--text); text-decoration: none;
+            transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+        }
+        .tool:hover { border-color: var(--accent); transform: translateY(-2px); }
+        .tool .chip { width: 44px; height: 44px; border-radius: 12px; }
+        .tool h2 { font-size: 1.125rem; font-weight: 700; margin-top: 4px; }
+        .tool p { color: var(--text-muted); font-size: .9375rem; }
+        .tool-cta { margin-top: auto; padding-top: 6px; display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: .9375rem; }
+        .tool:hover .tool-cta .i { transform: translateX(3px); }
+        .tool-cta .i { transition: transform .2s ease; }
+
+        .viewer { max-width: 992px; margin: 0 auto; padding: 16px 0 24px; }
+        #page-frame { display: block; width: 100%; height: calc(100vh - 140px); min-height: 320px; border: 0; background: transparent; }
+
+        .foot { padding: 20px 16px 28px; text-align: center; font-size: .8125rem; color: var(--text-muted); }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen">
-
-    <nav class="bg-slate-800 border-b border-slate-700 sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4">
-            <div class="flex items-center justify-between h-16">
-                <div class="flex items-center gap-4">
-                    <span class="text-xl font-bold text-blue-400 tracking-tighter uppercase">AMCOL NAV-TOOLS</span>
-                </div>
-                <div class="hidden md:flex space-x-4">
-                    <button onclick="showPage('final-pos')" id="btn-final-pos" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-700 transition-all">
-                        Final Position
-                    </button>
-                    <button onclick="showPage('quiz-master')" id="btn-quiz-master" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-700 transition-all">
-                        Quiz Master
-                    </button>
-                    <button onclick="showPage('course-dist')" id="btn-course-dist" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-700 transition-all">
-                        Course & Distance
-                    </button>
-                </div>
-            </div>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-anchor" viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/><circle cx="12" cy="5" r="3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></symbol>
+    <symbol id="i-grad" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/><path d="M22 10v6"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></symbol>
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+</svg>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="#" aria-label="AMCOL Nav-Tools หน้าแรก">
+                <span class="brand-mark"><svg class="i" aria-hidden="true"><use href="#i-anchor"/></svg></span>
+                <span><b>AMCOL</b> NAV-TOOLS</span>
+            </a>
+            <nav class="tabs" aria-label="เครื่องมือคำนวณ">
+                <a class="tab" href="#final-position" data-page="final-position"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg><span><span class="hide-sm">Final </span>Position</span></a>
+                <a class="tab" href="#quiz-master" data-page="quiz-master"><svg class="i" aria-hidden="true"><use href="#i-grad"/></svg><span>Quiz<span class="hide-sm"> Master</span></span></a>
+                <a class="tab" href="#course-distance" data-page="course-distance"><svg class="i" aria-hidden="true"><use href="#i-ruler"/></svg><span>Course<span class="hide-sm"> &amp; Distance</span></span></a>
+            </nav>
         </div>
-    </nav>
+    </header>
 
-    <main class="max-w-7xl mx-auto p-4 md:p-6">
-        <div id="content-area" class="w-full h-full">
-            <div id="welcome" class="text-center py-20">
-                <h1 class="text-4xl font-bold mb-4 text-blue-400">ยินดีต้อนรับเข้าสู่ระบบคำนวณการเดินเรือ</h1>
-                <p class="text-slate-400">กรุณาเลือกเครื่องมือที่ต้องการใช้งานจากแถบเมนูด้านบน</p>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-12">
-                    <div onclick="showPage('final-pos')" class="p-6 bg-slate-800 rounded-2xl border border-slate-700 cursor-pointer hover:border-blue-500 transition-all">
-                        <div class="text-3xl mb-2">📍</div>
-                        <h3 class="font-bold">Final Position</h3>
-                        <p class="text-xs text-slate-500 mt-2">คำนวณพิกัดปลายทางจากการเดินเรือแบบ Great Circle</p>
-                    </div>
-                    <div onclick="showPage('quiz-master')" class="p-6 bg-slate-800 rounded-2xl border border-slate-700 cursor-pointer hover:border-blue-500 transition-all">
-                        <div class="text-3xl mb-2">🎓</div>
-                        <h3 class="font-bold">Quiz Master</h3>
-                        <p class="text-xs text-slate-500 mt-2">แบบฝึกหัดสุ่มโจทย์ ฝึกคำนวณหาพิกัดปลายทาง</p>
-                    </div>
-                    <div onclick="showPage('course-dist')" class="p-6 bg-slate-800 rounded-2xl border border-slate-700 cursor-pointer hover:border-blue-500 transition-all">
-                        <div class="text-3xl mb-2">📐</div>
-                        <h3 class="font-bold">Course & Distance</h3>
-                        <p class="text-xs text-slate-500 mt-2">ตรวจสอบเข็มและระยะทางระหว่าง 2 จุดพิกัด</p>
-                    </div>
-                </div>
+    <main>
+        <section id="welcome" class="page">
+            <div class="hero">
+                <svg class="hero-art" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+                    <circle cx="100" cy="100" r="88" stroke="#9CC3FF" stroke-opacity=".55" stroke-width="1.5"/>
+                    <ellipse cx="100" cy="100" rx="36" ry="88" stroke="#9CC3FF" stroke-opacity=".3"/>
+                    <ellipse cx="100" cy="100" rx="66" ry="88" stroke="#9CC3FF" stroke-opacity=".3"/>
+                    <path d="M12 100h176" stroke="#9CC3FF" stroke-opacity=".3"/>
+                    <path d="M24 56c46 10 106 10 152 0M24 144c46-10 106-10 152 0" stroke="#9CC3FF" stroke-opacity=".3"/>
+                    <path d="M38 138C62 70 120 42 166 70" stroke="#5EEAD4" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="6 6"/>
+                    <circle cx="38" cy="138" r="6" fill="#60A5FA" stroke="#fff" stroke-width="2"/>
+                    <circle cx="166" cy="70" r="6" fill="#34D399" stroke="#fff" stroke-width="2"/>
+                </svg>
+                <span class="eyebrow"><svg class="i" aria-hidden="true"><use href="#i-globe"/></svg>Great Circle Sailing</span>
+                <h1>ยินดีต้อนรับเข้าสู่ระบบคำนวณการเดินเรือ</h1>
+                <p class="lead">เครื่องมือคำนวณและตรวจคำตอบการเดินเรือแบบ Great Circle กรุณาเลือกเครื่องมือที่ต้องการใช้งาน</p>
             </div>
 
-            <iframe id="page-frame" class="hidden rounded-2xl shadow-2xl bg-white"></iframe>
-        </div>
+            <div class="grid grid-3 tools">
+                <a class="card tool" href="#final-position">
+                    <span class="chip a"><svg class="i i-lg" aria-hidden="true"><use href="#i-pin"/></svg></span>
+                    <h2>Final Position</h2>
+                    <p>คำนวณพิกัดปลายทางและ Final Course จากการเดินเรือแบบ Great Circle</p>
+                    <span class="tool-cta">เปิดเครื่องมือ<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+                </a>
+                <a class="card tool" href="#quiz-master">
+                    <span class="chip fc"><svg class="i i-lg" aria-hidden="true"><use href="#i-grad"/></svg></span>
+                    <h2>Quiz Master</h2>
+                    <p>แบบฝึกหัดสุ่มโจทย์ ฝึกคำนวณหาพิกัดปลายทาง พร้อมเฉลยขั้นตอน</p>
+                    <span class="tool-cta">เปิดเครื่องมือ<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+                </a>
+                <a class="card tool" href="#course-distance">
+                    <span class="chip b"><svg class="i i-lg" aria-hidden="true"><use href="#i-ruler"/></svg></span>
+                    <h2>Course &amp; Distance</h2>
+                    <p>ตรวจคำตอบ Initial Course, Final Course และระยะทางระหว่าง 2 จุดพิกัด</p>
+                    <span class="tool-cta">เปิดเครื่องมือ<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span>
+                </a>
+            </div>
+        </section>
+
+        <section id="viewer" class="viewer" hidden>
+            <iframe id="page-frame" title="เครื่องมือคำนวณ"></iframe>
+        </section>
     </main>
 
+    <footer class="foot">AMCOL Navigation Tools · Great Circle Sailing</footer>
+
     <script>
-        function showPage(pageId) {
-            const frame = document.getElementById('page-frame');
-            const welcome = document.getElementById('welcome');
-            const buttons = document.querySelectorAll('.nav-btn');
-            
-            // ซ่อนหน้า Welcome
-            welcome.classList.add('hidden');
-            frame.classList.remove('hidden');
+        const PAGES = {
+            'final-position':  { src: 'Final-Checker.html', title: 'Final Position' },
+            'quiz-master':     { src: 'Great-Circle-Quiz-Master.html', title: 'Quiz Master' },
+            'course-distance': { src: 'Great-Circle-Course-Distance-Checker.html', title: 'Course & Distance' }
+        };
+        const frame = document.getElementById('page-frame');
+        const welcome = document.getElementById('welcome');
+        const viewer = document.getElementById('viewer');
 
-            // ลบ Class Active จากทุกปุ่ม
-            buttons.forEach(btn => btn.classList.remove('bg-blue-600', 'text-white'));
+        // เปิดหน้าตาม #hash ในลิงก์ (กด Back ได้ และแชร์ลิงก์ตรงไปยังเครื่องมือได้)
+        function route() {
+            const key = location.hash.slice(1);
+            const page = PAGES[key];
+            document.querySelectorAll('.tab').forEach(tab => {
+                if (tab.dataset.page === key) tab.setAttribute('aria-current', 'page');
+                else tab.removeAttribute('aria-current');
+            });
 
-            // กำหนด URL ของ Iframe และเปลี่ยนสีปุ่ม
-            if (pageId === 'final-pos') {
-                frame.src = 'Final-Checker.html';
-                document.getElementById('btn-final-pos').classList.add('bg-blue-600', 'text-white');
-            } else if (pageId === 'quiz-master') {
-                frame.src = 'Great-Circle-Quiz-Master.html';
-                document.getElementById('btn-quiz-master').classList.add('bg-blue-600', 'text-white');
-            } else if (pageId === 'course-dist') {
-                frame.src = 'Great-Circle-Course-Distance-Checker.html';
-                document.getElementById('btn-course-dist').classList.add('bg-blue-600', 'text-white');
+            if (!page) {
+                viewer.hidden = true;
+                welcome.hidden = false;
+                document.title = 'AMCOL Navigation Dashboard';
+                return;
             }
+
+            welcome.hidden = true;
+            viewer.hidden = false;
+            if (frame.dataset.src !== page.src) {
+                frame.style.height = '';
+                // ใช้ replace เพื่อไม่ให้ iframe เพิ่มประวัติของตัวเอง ปุ่ม Back จะได้ย้อนตามแท็บที่เลือก
+                frame.contentWindow.location.replace(new URL(page.src, location.href).href);
+                frame.dataset.src = page.src;
+                frame.title = page.title;
+            }
+            document.title = page.title + ' · AMCOL Nav-Tools';
+            window.scrollTo(0, 0);
         }
+
+        // หน้าเครื่องมือส่งความสูงของเนื้อหามา เพื่อให้ iframe สูงพอดี ไม่มีแถบเลื่อนซ้อน
+        window.addEventListener('message', e => {
+            if (e.source !== frame.contentWindow) return;
+            const data = e.data;
+            if (data && data.type === 'navtools:height' && typeof data.height === 'number') {
+                frame.style.height = Math.max(320, Math.ceil(data.height)) + 'px';
+            }
+        });
+
+        window.addEventListener('hashchange', route);
+        route();
     </script>
 </body>
 </html>

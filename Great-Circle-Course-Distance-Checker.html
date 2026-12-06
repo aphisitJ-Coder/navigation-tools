@@ -3,134 +3,576 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GC Course & Distance Checker (Flexible Mode)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;500;700&display=swap" rel="stylesheet">
+    <title>GC Course & Distance Checker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        // เมื่อเปิดผ่านหน้า Dashboard (iframe) ให้ส่งความสูงจริงของเนื้อหาไปให้หน้าแม่ปรับขนาด iframe
+        (function () {
+            var embedded = false;
+            try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+            if (!embedded) return;
+            document.documentElement.classList.add('embedded');
+            function postHeight() {
+                var el = document.querySelector('.page');
+                if (!el) return;
+                parent.postMessage({ type: 'navtools:height', height: Math.ceil(el.getBoundingClientRect().height) }, '*');
+            }
+            document.addEventListener('DOMContentLoaded', function () {
+                var el = document.querySelector('.page');
+                if (el && 'ResizeObserver' in window) new ResizeObserver(postHeight).observe(el);
+                postHeight();
+            });
+            window.addEventListener('load', postHeight);
+        })();
+    </script>
     <style>
-        body { font-family: 'Chakra Petch', sans-serif; }
-        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* ===== AMCOL Nav-Tools design tokens (Swiss minimal · navy) ===== */
+:root {
+    color-scheme: light;
+    --bg: #F3F6F9;
+    --surface: #FFFFFF;
+    --surface-2: #F1F5F9;
+    --border: #DDE4EC;
+    --border-strong: #C3CDD8;
+    --text: #0F172A;
+    --text-muted: #4F5D72;
+    --primary: #1E3A5F;
+    --primary-hover: #15304F;
+    --on-primary: #FFFFFF;
+    --accent: #2563EB;
+    --ring: #2563EB;
+    --ic: #2563EB;   --ic-soft: #EAF1FF;
+    --fc: #7C3AED;   --fc-soft: #F3EDFF;
+    --dist: #047857; --dist-soft: #E6F6EF;
+    --ok: #047857;  --ok-bg: #ECFDF5;  --ok-border: #A7E3C8;
+    --bad: #B91C1C; --bad-bg: #FEF2F2; --bad-border: #F5C2C2;
+    --warn: #92400E; --warn-bg: #FFFBEB; --warn-border: #F3D59E;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px -12px rgba(15, 23, 42, .14);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --font: 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --bg: #0A111E;
+        --surface: #101A2C;
+        --surface-2: #0C1524;
+        --border: #1F2D44;
+        --border-strong: #31435F;
+        --text: #E5ECF5;
+        --text-muted: #9DAABD;
+        --primary: #2563EB;
+        --primary-hover: #1D4ED8;
+        --on-primary: #FFFFFF;
+        --accent: #6AA8FF;
+        --ring: #6AA8FF;
+        --ic: #7DB2FF;   --ic-soft: rgba(96, 165, 250, .13);
+        --fc: #B79CFF;   --fc-soft: rgba(167, 139, 250, .14);
+        --dist: #4ADE9F; --dist-soft: rgba(52, 211, 153, .12);
+        --ok: #6EE7B7;  --ok-bg: rgba(16, 185, 129, .10); --ok-border: rgba(52, 211, 153, .35);
+        --bad: #FCA5A5; --bad-bg: rgba(239, 68, 68, .10); --bad-border: rgba(248, 113, 113, .38);
+        --warn: #FCD34D; --warn-bg: rgba(245, 158, 11, .10); --warn-border: rgba(251, 191, 36, .35);
+        --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -14px rgba(0, 0, 0, .6);
+    }
+}
+
+/* ===== Base ===== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+html.embedded body { min-height: 0; background: transparent; }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.i-lg { width: 22px; height: 22px; }
+
+/* ===== Layout ===== */
+.page { max-width: 960px; margin: 0 auto; padding: 32px 16px 48px; }
+html.embedded .page { padding: 8px 16px 24px; }
+.page-head { margin-bottom: 24px; }
+.eyebrow {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent);
+}
+.eyebrow .i { width: 15px; height: 15px; }
+h1 { margin: 6px 0 6px; font-size: clamp(1.5rem, 1.15rem + 1.5vw, 2rem); line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.lead { color: var(--text-muted); max-width: 62ch; }
+
+.grid { display: grid; gap: 16px; }
+@media (min-width: 720px) {
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.mt { margin-top: 16px; }
+
+/* ===== Cards ===== */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+}
+@media (min-width: 720px) { .card { padding: 24px; } }
+.card-title { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; font-size: 1.0625rem; font-weight: 600; }
+.card-title small { font-weight: 500; color: var(--text-muted); font-size: .875rem; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.card-head .card-title { margin-bottom: 0; }
+.chip {
+    display: inline-grid; place-items: center; flex: none;
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--surface-2); color: var(--text-muted);
+}
+.chip.a, .chip.ic { background: var(--ic-soft); color: var(--ic); }
+.chip.b, .chip.dist { background: var(--dist-soft); color: var(--dist); }
+.chip.fc { background: var(--fc-soft); color: var(--fc); }
+
+/* ===== Form controls ===== */
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.coord + .coord, .field + .field { margin-top: 16px; }
+.label, .coord legend {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0; margin-bottom: 6px;
+    font-size: .875rem; font-weight: 600; color: var(--text);
+}
+.coord-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: end; }
+.sub { display: block; margin-bottom: 4px; font-size: .75rem; color: var(--text-muted); }
+
+input[type=number] {
+    width: 100%; height: 46px; padding: 0 12px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+    font: 500 1rem/1 var(--mono); font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield; appearance: textfield;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number]::placeholder { color: var(--text-muted); opacity: .55; }
+input[type=number]:hover { border-color: var(--text-muted); }
+input[type=number]:focus-visible {
+    outline: none; border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 28%, transparent);
+}
+input[aria-invalid=true] {
+    border-color: var(--bad) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent);
+}
+
+.seg {
+    display: inline-flex; height: 46px; padding: 3px; gap: 2px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.seg label {
+    display: grid; place-items: center; min-width: 42px; padding: 0 8px;
+    border-radius: 7px; cursor: pointer; user-select: none;
+    font: 700 .9375rem/1 var(--mono); color: var(--text-muted);
+    transition: background-color .15s ease, color .15s ease;
+}
+.seg label:hover { color: var(--text); }
+.seg input:checked + label { background: var(--primary); color: var(--on-primary); }
+.seg input:focus-visible + label { outline: 2px solid var(--ring); outline-offset: 1px; }
+
+.unit-wrap { position: relative; }
+.unit-wrap input { padding-right: 52px; }
+.unit {
+    position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+    font: 600 .875rem/1 var(--mono); color: var(--text-muted); pointer-events: none;
+}
+.answer input[type=number] { height: 56px; font-size: 1.375rem; font-weight: 700; }
+.answer input[type=number]::placeholder { font-weight: 500; opacity: .38; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.dot.ic { color: var(--ic); } .dot.fc { color: var(--fc); } .dot.dist { color: var(--dist); }
+.hint { margin-top: 6px; font-size: .8125rem; color: var(--text-muted); }
+.field-error { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .8125rem; font-weight: 500; color: var(--bad); }
+.field-error .i { width: 15px; height: 15px; }
+
+/* ===== Buttons ===== */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 20px;
+    border: 1px solid transparent; border-radius: 12px;
+    font: 600 1rem/1 var(--font); cursor: pointer; text-decoration: none;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .1s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+.btn-secondary:hover { background: var(--surface-2); }
+.btn-sm { min-height: 44px; padding: 0 14px; font-size: .9375rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.actions .grow { flex: 1 1 220px; }
+
+/* ===== Feedback ===== */
+.banner { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid; border-radius: 12px; }
+.banner .i { width: 24px; height: 24px; margin-top: 1px; }
+.banner-title { font-weight: 700; font-size: 1.0625rem; }
+.banner-text { margin-top: 2px; font-size: .9375rem; color: var(--text); }
+.banner.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok); }
+.banner.bad { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad); }
+.banner.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+
+.badge {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    padding: 4px 10px; border: 1px solid; border-radius: 999px;
+    font-size: .8125rem; font-weight: 600;
+}
+.badge .i { width: 14px; height: 14px; stroke-width: 2.5; }
+.badge.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-border); }
+.badge.bad { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-border); }
+
+.stat { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.stat-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+}
+.stat-value { margin-top: 4px; font: 700 1.5rem/1.3 var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-value.sm { font-size: 1.125rem; }
+.stat-value.ic { color: var(--ic); } .stat-value.fc { color: var(--fc); } .stat-value.dist { color: var(--dist); }
+
+.empty {
+    display: grid; place-items: center; gap: 10px; text-align: center;
+    padding: 40px 16px; border: 1.5px dashed var(--border-strong); border-radius: 12px;
+    color: var(--text-muted);
+}
+.empty .i { width: 28px; height: 28px; opacity: .7; }
+
+.fade-in { animation: fade-up .28s ease-out both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ===== Formula / solution ===== */
+.formula { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.formula summary {
+    display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px;
+    font-weight: 600; cursor: pointer; list-style: none; border-radius: var(--radius);
+}
+.formula summary::-webkit-details-marker { display: none; }
+.formula summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.formula .chev { margin-left: auto; transition: transform .2s ease; }
+.formula[open] .chev { transform: rotate(180deg); }
+.formula-body { display: grid; gap: 10px; padding: 0 18px 18px; font-size: .9375rem; }
+.formula code {
+    display: block; padding: 10px 12px; border-radius: 8px; overflow-x: auto; white-space: pre;
+    background: var(--surface-2); font: 500 .8125rem/1.7 var(--mono);
+}
+
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: step; }
+.steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.steps > li::before {
+    counter-increment: step; content: counter(step);
+    display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--ic-soft); color: var(--ic); font: 700 .8125rem/1 var(--mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+        /* ----- เฉพาะหน้านี้: ตารางผลตรวจทีละคำตอบ ----- */
+        .results { display: grid; gap: 10px; margin-top: 16px; }
+        .res {
+            display: grid; gap: 10px 12px; align-items: center;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-areas: "name name badge" "you exact diff";
+            padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+        }
+        .res.is-bad { border-color: var(--bad-border); }
+        @media (min-width: 720px) {
+            .res { grid-template-columns: 1.3fr 1fr 1fr .8fr auto; grid-template-areas: "name you exact diff badge"; }
+        }
+        .res-name { grid-area: name; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .res-you { grid-area: you; } .res-exact { grid-area: exact; } .res-diff { grid-area: diff; }
+        .res .badge { grid-area: badge; justify-self: end; }
+        .kv small { display: block; font-size: .75rem; color: var(--text-muted); }
+        .kv b { font: 700 1.0625rem/1.4 var(--mono); font-variant-numeric: tabular-nums; }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen p-4">
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-anchor" viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/><circle cx="12" cy="5" r="3"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/></symbol>
+    <symbol id="i-grad" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/><path d="M22 10v6"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></symbol>
+    <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 22 2l-9 19-2-8z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8"/><path d="M16 14v4"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+</svg>
+    <main class="page">
+        <header class="page-head">
+            <span class="eyebrow"><svg class="i" aria-hidden="true"><use href="#i-ruler"/></svg>Great Circle Sailing</span>
+            <h1>GC Course &amp; Distance Checker</h1>
+            <p class="lead">กรอกพิกัดต้นทางและปลายทาง แล้วใส่คำตอบ Initial Course, Final Course และ Distance ระบบจะตรวจทีละคำตอบเทียบกับค่าที่คำนวณได้</p>
+        </header>
 
-    <div class="max-w-4xl mx-auto">
-        <div class="text-center mb-8">
-            <h1 class="text-3xl font-bold text-yellow-400 uppercase tracking-widest">GC Course & Distance Checker</h1>
-            <p class="text-slate-400">ระบบตรวจสอบคำตอบ : โหมดเน้นความยืดหยุ่น (Practical Standard)</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-            <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl">
-                <h3 class="text-blue-400 font-bold mb-4 flex items-center gap-2 border-b border-slate-700 pb-2">📍 Position A (Start)</h3>
-                <div class="space-y-4">
-                    <div class="flex gap-2">
-                        <input type="number" id="latADeg" placeholder="Lat Deg" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-blue-500">
-                        <input type="number" id="latAMin" placeholder="Min" step="0.1" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-blue-500">
-                        <select id="nsA" class="w-1/3 bg-slate-600 p-2 rounded outline-none">
-                            <option value="1">N</option>
-                            <option value="-1">S</option>
-                        </select>
-                    </div>
-                    <div class="flex gap-2">
-                        <input type="number" id="longADeg" placeholder="Long Deg" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-blue-500">
-                        <input type="number" id="longAMin" placeholder="Min" step="0.1" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-blue-500">
-                        <select id="ewA" class="w-1/3 bg-slate-600 p-2 rounded outline-none">
-                            <option value="1">E</option>
-                            <option value="-1">W</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 shadow-xl">
-                <h3 class="text-emerald-400 font-bold mb-4 flex items-center gap-2 border-b border-slate-700 pb-2">🏁 Position B (Final)</h3>
-                <div class="space-y-4">
-                    <div class="flex gap-2">
-                        <input type="number" id="latBDeg" placeholder="Lat Deg" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-emerald-500">
-                        <input type="number" id="latBMin" placeholder="Min" step="0.1" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-emerald-500">
-                        <select id="nsB" class="w-1/3 bg-slate-600 p-2 rounded outline-none">
-                            <option value="1">N</option>
-                            <option value="-1">S</option>
-                        </select>
-                    </div>
-                    <div class="flex gap-2">
-                        <input type="number" id="longBDeg" placeholder="Long Deg" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-emerald-500">
-                        <input type="number" id="longBMin" placeholder="Min" step="0.1" class="w-1/3 bg-slate-700 p-2 rounded outline-none focus:ring-2 focus:ring-emerald-500">
-                        <select id="ewB" class="w-1/3 bg-slate-600 p-2 rounded outline-none">
-                            <option value="1">E</option>
-                            <option value="-1">W</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white text-slate-900 rounded-3xl p-8 shadow-2xl mb-6">
-            <h3 class="text-xl font-bold mb-6 border-b pb-4">📝 กรอกคำตอบของคุณ</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                <div>
-                    <label class="block text-sm font-bold text-slate-500 uppercase mb-2">Initial Course (Degrees)</label>
-                    <input type="number" id="userCourse" step="0.01" placeholder="เช่น 045.2" class="w-full border-2 border-slate-200 rounded-xl p-4 text-2xl font-mono focus:border-blue-500 outline-none">
-                    <p class="text-[10px] text-blue-500 mt-2 font-bold uppercase tracking-tight">* ยอมรับความคลาดเคลื่อน ± 0.5°</p>
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-500 uppercase mb-2">Distance (Nautical Miles)</label>
-                    <input type="number" id="userDist" step="0.1" placeholder="เช่น 3200" class="w-full border-2 border-slate-200 rounded-xl p-4 text-2xl font-mono focus:border-emerald-500 outline-none">
-                    <p class="text-[10px] text-emerald-600 mt-2 font-bold uppercase tracking-tight">* ยอมรับความคลาดเคลื่อน ± 1.0 NM</p>
-                </div>
-            </div>
-
-            <div class="flex gap-4">
-                <button onclick="checkAnswers()" class="flex-1 bg-slate-900 text-white font-bold py-4 rounded-2xl hover:bg-blue-600 transition-all shadow-lg active:scale-95 text-lg uppercase">
-                    Check Answer
-                </button>
-                <button onclick="clearAll()" class="px-6 bg-slate-200 text-slate-600 font-bold py-4 rounded-2xl hover:bg-red-100 hover:text-red-600 transition-all uppercase">
-                    Clear
-                </button>
-            </div>
-
-            <div id="feedback" class="mt-8 hidden space-y-4">
-                <div id="statusBox" class="p-6 rounded-2xl border-2 text-center shadow-inner">
-                    <p id="statusTitle" class="text-2xl font-bold mb-1"></p>
-                    <p id="statusDetail" class="text-sm"></p>
-                </div>
-                
-                <div class="bg-slate-50 p-6 rounded-2xl border border-slate-200">
-                    <p class="text-xs font-black text-slate-400 mb-4 uppercase tracking-tighter text-center italic">ระบบคำนวณพิกัดจริงได้ค่าดังนี้ (Exact Values):</p>
-                    <div class="grid grid-cols-2 gap-4 font-mono text-center">
-                        <div class="p-4 bg-white rounded-xl shadow-sm border border-slate-200">
-                            <span class="text-[10px] text-blue-500 block mb-1 uppercase font-bold tracking-widest">Correct Course</span>
-                            <span id="correctCourse" class="text-2xl font-bold text-slate-800">--</span>
+        <form id="checker" novalidate>
+            <div class="grid grid-2">
+                <section class="card" aria-labelledby="hA">
+                    <h2 class="card-title" id="hA"><span class="chip a"><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg></span>Position A <small>ต้นทาง</small></h2>
+                    <fieldset class="coord">
+                        <legend>Latitude</legend>
+                        <div class="coord-row">
+                            <label><span class="sub">องศา</span><input type="number" id="latADeg" inputmode="decimal" min="0" max="90" step="any" placeholder="0" aria-describedby="latA-err"></label>
+                            <label><span class="sub">ลิปดา</span><input type="number" id="latAMin" inputmode="decimal" min="0" max="59.99" step="any" placeholder="0.0" aria-describedby="latA-err"></label>
+                            <div class="seg" role="radiogroup" aria-label="Latitude: N หรือ S">
+                                <input type="radio" name="latAH" id="latAH1" value="1" checked><label for="latAH1">N</label>
+                                <input type="radio" name="latAH" id="latAH2" value="-1"><label for="latAH2">S</label>
+                            </div>
                         </div>
-                        <div class="p-4 bg-white rounded-xl shadow-sm border border-slate-200">
-                            <span class="text-[10px] text-emerald-500 block mb-1 uppercase font-bold tracking-widest">Correct Distance</span>
-                            <span id="correctDist" class="text-2xl font-bold text-slate-800">--</span>
+                        <p class="field-error" id="latA-err" hidden></p>
+                    </fieldset>
+                    <fieldset class="coord">
+                        <legend>Longitude</legend>
+                        <div class="coord-row">
+                            <label><span class="sub">องศา</span><input type="number" id="lonADeg" inputmode="decimal" min="0" max="180" step="any" placeholder="0" aria-describedby="lonA-err"></label>
+                            <label><span class="sub">ลิปดา</span><input type="number" id="lonAMin" inputmode="decimal" min="0" max="59.99" step="any" placeholder="0.0" aria-describedby="lonA-err"></label>
+                            <div class="seg" role="radiogroup" aria-label="Longitude: E หรือ W">
+                                <input type="radio" name="lonAH" id="lonAH1" value="1" checked><label for="lonAH1">E</label>
+                                <input type="radio" name="lonAH" id="lonAH2" value="-1"><label for="lonAH2">W</label>
+                            </div>
                         </div>
+                        <p class="field-error" id="lonA-err" hidden></p>
+                    </fieldset>
+                </section>
+                <section class="card" aria-labelledby="hB">
+                    <h2 class="card-title" id="hB"><span class="chip b"><svg class="i" aria-hidden="true"><use href="#i-flag"/></svg></span>Position B <small>ปลายทาง</small></h2>
+                    <fieldset class="coord">
+                        <legend>Latitude</legend>
+                        <div class="coord-row">
+                            <label><span class="sub">องศา</span><input type="number" id="latBDeg" inputmode="decimal" min="0" max="90" step="any" placeholder="0" aria-describedby="latB-err"></label>
+                            <label><span class="sub">ลิปดา</span><input type="number" id="latBMin" inputmode="decimal" min="0" max="59.99" step="any" placeholder="0.0" aria-describedby="latB-err"></label>
+                            <div class="seg" role="radiogroup" aria-label="Latitude: N หรือ S">
+                                <input type="radio" name="latBH" id="latBH1" value="1" checked><label for="latBH1">N</label>
+                                <input type="radio" name="latBH" id="latBH2" value="-1"><label for="latBH2">S</label>
+                            </div>
+                        </div>
+                        <p class="field-error" id="latB-err" hidden></p>
+                    </fieldset>
+                    <fieldset class="coord">
+                        <legend>Longitude</legend>
+                        <div class="coord-row">
+                            <label><span class="sub">องศา</span><input type="number" id="lonBDeg" inputmode="decimal" min="0" max="180" step="any" placeholder="0" aria-describedby="lonB-err"></label>
+                            <label><span class="sub">ลิปดา</span><input type="number" id="lonBMin" inputmode="decimal" min="0" max="59.99" step="any" placeholder="0.0" aria-describedby="lonB-err"></label>
+                            <div class="seg" role="radiogroup" aria-label="Longitude: E หรือ W">
+                                <input type="radio" name="lonBH" id="lonBH1" value="1" checked><label for="lonBH1">E</label>
+                                <input type="radio" name="lonBH" id="lonBH2" value="-1"><label for="lonBH2">W</label>
+                            </div>
+                        </div>
+                        <p class="field-error" id="lonB-err" hidden></p>
+                    </fieldset>
+                </section>
+            </div>
+
+            <section class="card mt" aria-labelledby="hAns">
+                <h2 class="card-title" id="hAns"><span class="chip"><svg class="i" aria-hidden="true"><use href="#i-pencil"/></svg></span>คำตอบของคุณ</h2>
+                <div class="grid grid-3">
+                    <div class="answer">
+                        <label class="label" for="ansIC"><span class="dot ic"></span>Initial Course</label>
+                        <div class="unit-wrap">
+                            <input type="number" id="ansIC" inputmode="decimal" min="0" max="360" step="any" placeholder="060.0" aria-describedby="ansIC-hint ansIC-err">
+                            <span class="unit">°T</span>
+                        </div>
+                        <p class="hint" id="ansIC-hint">เข็มที่จุด A · ยอมรับ ± 0.5°</p>
+                        <p class="field-error" id="ansIC-err" hidden></p>
+                    </div>
+                    <div class="answer">
+                        <label class="label" for="ansFC"><span class="dot fc"></span>Final Course</label>
+                        <div class="unit-wrap">
+                            <input type="number" id="ansFC" inputmode="decimal" min="0" max="360" step="any" placeholder="123.0" aria-describedby="ansFC-hint ansFC-err">
+                            <span class="unit">°T</span>
+                        </div>
+                        <p class="hint" id="ansFC-hint">เข็มเมื่อถึงจุด B · ยอมรับ ± 0.5°</p>
+                        <p class="field-error" id="ansFC-err" hidden></p>
+                    </div>
+                    <div class="answer">
+                        <label class="label" for="ansDist"><span class="dot dist"></span>Distance</label>
+                        <div class="unit-wrap">
+                            <input type="number" id="ansDist" inputmode="decimal" min="0" step="any" placeholder="3200" aria-describedby="ansDist-hint ansDist-err">
+                            <span class="unit">nm</span>
+                        </div>
+                        <p class="hint" id="ansDist-hint">ระยะทาง · ยอมรับ ± 1.0 nm</p>
+                        <p class="field-error" id="ansDist-err" hidden></p>
                     </div>
                 </div>
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary grow"><svg class="i" aria-hidden="true"><use href="#i-check-circle"/></svg>ตรวจคำตอบ</button>
+                    <button type="button" class="btn btn-secondary" id="btnClear"><svg class="i" aria-hidden="true"><use href="#i-reset"/></svg>ล้างข้อมูล</button>
+                </div>
+            </section>
+        </form>
+
+        <section id="result" class="card mt" aria-label="ผลการตรวจ" hidden>
+            <div id="banner" class="banner" role="status" aria-live="polite">
+                <span id="bannerIcon"></span>
+                <div>
+                    <p class="banner-title" id="bannerTitle"></p>
+                    <p class="banner-text" id="bannerText"></p>
+                </div>
             </div>
-        </div>
-    </div>
+            <div class="results" id="resRows"></div>
+        </section>
+
+        <details class="formula mt">
+            <summary><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>สูตรที่ใช้คำนวณ<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+            <div class="formula-body">
+                <p>φ = Latitude, DLo = Long B − Long A (N และ E เป็นบวก, S และ W เป็นลบ)</p>
+                <code>cos D = sin φA · sin φB + cos φA · cos φB · cos DLo
+Distance = D (องศา) × 60  nm</code>
+                <code>Initial Course = atan2( sin DLo · cos φB ,  cos φA · sin φB − sin φA · cos φB · cos DLo )</code>
+                <code>Final Course   = atan2( sin DLo · cos φA ,  cos φA · sin φB · cos DLo − sin φA · cos φB )</code>
+                <p class="hint">Final Course คือเข็มที่หัวเรือชี้เมื่อถึงจุด B มีค่าเท่ากับเข็มจาก B กลับไป A บวก 180° ผลลัพธ์ทั้งหมดปรับให้อยู่ในช่วง 000°–360°</p>
+            </div>
+        </details>
+    </main>
 
     <script>
+// ===== ฟังก์ชันช่วย (ใช้ร่วมกันทุกหน้า) =====
+        const $ = id => document.getElementById(id);
         function toRad(deg) { return deg * Math.PI / 180; }
         function toDeg(rad) { return rad * 180 / Math.PI; }
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+        // Final Course = เข็มที่หัวเรือชี้เมื่อถึงจุด B (= เข็มจาก B กลับไป A + 180°)
+        function finalCourse(phi1, phi2, dLon) {
+            const y = Math.sin(dLon) * Math.cos(phi1);
+            const x = -Math.cos(phi2) * Math.sin(phi1) + Math.sin(phi2) * Math.cos(phi1) * Math.cos(dLon);
+            return (toDeg(Math.atan2(y, x)) + 360) % 360;
+        }
+
+        // ผลต่างเชิงมุม (คิดข้ามเลข 000°/360° ได้ เช่น 359.8° กับ 000.1° ต่างกัน 0.3°)
+        function angleDiff(a, b) {
+            return Math.abs((((a - b) % 360) + 540) % 360 - 180);
+        }
+
+        function formatCourse(deg) {
+            const v = Number(deg.toFixed(2)) % 360; // กัน 359.999 แสดงเป็น 360.00
+            return v.toFixed(2).padStart(6, '0') + '°';
+        }
+
+        // แปลงองศาทศนิยมเป็น องศา° ลิปดา' (dp = จำนวนทศนิยมของลิปดา)
+        function formatDMS(dd, type, dp) {
+            const absDd = Math.abs(dd);
+            let deg = Math.floor(absDd);
+            let min = Number(((absDd - deg) * 60).toFixed(dp));
+            if (min >= 60) { deg += 1; min = 0; } // กัน 59.999' ปัดเป็น 60.00'
+            const suffix = type === 'lat' ? (dd >= 0 ? 'N' : 'S') : (dd >= 0 ? 'E' : 'W');
+            return `${deg}° ${min.toFixed(dp).padStart(dp + 3, '0')}' ${suffix}`;
+        }
+
+        // ----- การตรวจข้อมูลในฟอร์ม -----
+        const ERR_ICON = '<svg class="i" aria-hidden="true"><use href="#i-alert"/></svg>';
+
+        function clearErrors() {
+            document.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
+            document.querySelectorAll('.field-error').forEach(el => { el.hidden = true; el.textContent = ''; });
+        }
+
+        function setError(inputIds, errId, msg) {
+            inputIds.forEach(id => $(id).setAttribute('aria-invalid', 'true'));
+            const el = $(errId);
+            if (el.hidden) {
+                el.innerHTML = ERR_ICON + '<span></span>';
+                el.lastChild.textContent = msg;
+                el.hidden = false;
+            }
+            return null;
+        }
+
+        // อ่านพิกัด องศา/ลิปดา/ซีกโลก (ช่องที่เว้นว่างนับเป็น 0 เหมือนเดิม)
+        function readCoord(key, maxDeg) {
+            const dRaw = $(key + 'Deg').value, mRaw = $(key + 'Min').value;
+            const d = dRaw === '' ? 0 : parseFloat(dRaw);
+            const m = mRaw === '' ? 0 : parseFloat(mRaw);
+            const sign = parseFloat(document.querySelector(`input[name="${key}H"]:checked`).value);
+            if (isNaN(d) || d < 0 || d > maxDeg) return setError([key + 'Deg'], key + '-err', `องศาต้องอยู่ระหว่าง 0–${maxDeg}`);
+            if (isNaN(m) || m < 0 || m >= 60) return setError([key + 'Min'], key + '-err', 'ลิปดาต้องอยู่ระหว่าง 0 ถึงน้อยกว่า 60');
+            if (d + m / 60 > maxDeg) return setError([key + 'Deg', key + 'Min'], key + '-err', `ค่ารวมต้องไม่เกิน ${maxDeg}°`);
+            return (d + m / 60) * sign;
+        }
+
+        // อ่านช่องที่ต้องกรอก เช่น เข็ม หรือระยะทาง
+        function readRequired(id, emptyMsg, isValid, invalidMsg) {
+            const raw = $(id).value;
+            if (raw === '') return setError([id], id + '-err', emptyMsg);
+            const v = parseFloat(raw);
+            if (isNaN(v) || !isValid(v)) return setError([id], id + '-err', invalidMsg);
+            return v;
+        }
+
+        function focusFirstError() {
+            const el = document.querySelector('[aria-invalid="true"]');
+            if (el) el.focus();
+        }
+
+        function reveal(el) {
+            el.hidden = false;
+            el.classList.remove('fade-in');
+            void el.offsetWidth; // เริ่มแอนิเมชันใหม่ทุกครั้ง
+            el.classList.add('fade-in');
+            el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+        }
+
+        function icon(name) {
+            return `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+        }
+
+        // แก้ช่องที่ผิดแล้ว เอากรอบแดงออก
+        document.addEventListener('input', e => {
+            if (e.target.getAttribute && e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid');
+        });
+
+        // ===== ตรวจคำตอบ =====
         function checkAnswers() {
-            // รับค่าต้นทาง A
-            const latA = (parseFloat(document.getElementById('latADeg').value || 0) + parseFloat(document.getElementById('latAMin').value || 0)/60) * parseFloat(document.getElementById('nsA').value);
-            const lonA = (parseFloat(document.getElementById('longADeg').value || 0) + parseFloat(document.getElementById('longAMin').value || 0)/60) * parseFloat(document.getElementById('ewA').value);
-            
-            // รับค่าปลายทาง B
-            const latB = (parseFloat(document.getElementById('latBDeg').value || 0) + parseFloat(document.getElementById('latBMin').value || 0)/60) * parseFloat(document.getElementById('nsB').value);
-            const lonB = (parseFloat(document.getElementById('longBDeg').value || 0) + parseFloat(document.getElementById('longBMin').value || 0)/60) * parseFloat(document.getElementById('ewB').value);
+            clearErrors();
 
-            // รับคำตอบนักเรียน
-            const uCourse = parseFloat(document.getElementById('userCourse').value);
-            const uDist = parseFloat(document.getElementById('userDist').value);
+            // พิกัด A และ B
+            const latA = readCoord('latA', 90);
+            const lonA = readCoord('lonA', 180);
+            const latB = readCoord('latB', 90);
+            const lonB = readCoord('lonB', 180);
 
-            if (isNaN(uCourse) || isNaN(uDist)) {
-                alert("กรุณากรอกคำตอบให้ครบถ้วนก่อนกดตรวจสอบครับ");
+            // คำตอบนักเรียน (ต้องกรอกครบทั้ง 3 ช่อง)
+            const courseOk = v => v >= 0 && v <= 360;
+            const uCourse = readRequired('ansIC', 'กรุณากรอก Initial Course', courseOk, 'เข็มต้องอยู่ระหว่าง 000°–360°');
+            const uFinal = readRequired('ansFC', 'กรุณากรอก Final Course', courseOk, 'เข็มต้องอยู่ระหว่าง 000°–360°');
+            const uDist = readRequired('ansDist', 'กรุณากรอก Distance', v => v >= 0, 'ระยะทางต้องไม่ติดลบ');
+
+            if ([latA, lonA, latB, lonB, uCourse, uFinal, uDist].some(v => v === null)) {
+                $('result').hidden = true;
+                focusFirstError();
                 return;
             }
 
@@ -143,49 +585,71 @@
             const distRad = Math.acos(Math.min(1, Math.max(-1, Math.sin(phi1) * Math.sin(phi2) + Math.cos(phi1) * Math.cos(phi2) * Math.cos(dLon))));
             const exactDist = distRad * (180 / Math.PI) * 60;
 
-            // 2. Initial Course (Spherical Trigonometry)
-            let y = Math.sin(dLon) * Math.cos(phi2);
-            let x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
-            let exactCourse = (toDeg(Math.atan2(y, x)) + 360) % 360;
-
-            // ตรวจสอบความคลาดเคลื่อน (Tolerance Logic)
-            const courseDiff = Math.abs(uCourse - exactCourse);
-            const distDiff = Math.abs(uDist - exactDist);
-
-            // เกณฑ์ยืดหยุ่น: Course ± 0.5°, Distance ± 1.0 nm
-            const isCourseOk = courseDiff <= 0.5; 
-            const isDistOk = distDiff <= 1.0;
-
-            showFeedback(isCourseOk, isDistOk, exactCourse, exactDist);
-        }
-
-        function showFeedback(cOk, dOk, eCourse, eDist) {
-            const fb = document.getElementById('feedback');
-            const box = document.getElementById('statusBox');
-            const title = document.getElementById('statusTitle');
-            const detail = document.getElementById('statusDetail');
-
-            fb.classList.remove('hidden');
-            
-            if (cOk && dOk) {
-                box.className = "p-6 rounded-2xl border-2 text-center bg-green-50 border-green-500 text-green-700 shadow-sm";
-                title.innerText = "✅ ผ่านการตรวจสอบ!";
-                detail.innerText = "คำตอบของคุณอยู่ในช่วงที่ยอมรับได้ตามเกณฑ์มาตรฐาน";
-            } else {
-                box.className = "p-6 rounded-2xl border-2 text-center bg-red-50 border-red-500 text-red-700 shadow-sm";
-                title.innerText = "❌ คำตอบคลาดเคลื่อนเกินกำหนด";
-                detail.innerText = `จุดที่ผิด: ${!cOk ? '[Initial Course] ' : ''} ${!dOk ? '[Distance]' : ''}`;
+            if (exactDist < 0.05) {
+                showBanner('warn', 'alert', 'Position A และ B เป็นจุดเดียวกัน', 'จึงหาเข็มไม่ได้ กรุณาตรวจสอบพิกัดอีกครั้ง');
+                $('resRows').innerHTML = '';
+                reveal($('result'));
+                return;
             }
 
-            document.getElementById('correctCourse').innerText = eCourse.toFixed(2) + "°";
-            document.getElementById('correctDist').innerText = eDist.toFixed(1) + " nm";
+            // 2. Initial Course (Spherical Trigonometry)
+            const y = Math.sin(dLon) * Math.cos(phi2);
+            const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+            const exactCourse = (toDeg(Math.atan2(y, x)) + 360) % 360;
+
+            // 3. Final Course (เข็มที่จุด B)
+            const exactFinal = finalCourse(phi1, phi2, dLon);
+
+            // เกณฑ์ยืดหยุ่น: Course ± 0.5°, Distance ± 1.0 nm
+            const rows = [
+                { name: 'Initial Course', cls: 'ic', you: formatCourse(uCourse), exact: formatCourse(exactCourse),
+                  diff: angleDiff(uCourse, exactCourse), tol: 0.5, fmt: d => d.toFixed(2) + '°' },
+                { name: 'Final Course', cls: 'fc', you: formatCourse(uFinal), exact: formatCourse(exactFinal),
+                  diff: angleDiff(uFinal, exactFinal), tol: 0.5, fmt: d => d.toFixed(2) + '°' },
+                { name: 'Distance', cls: 'dist', you: uDist.toFixed(1) + ' nm', exact: exactDist.toFixed(1) + ' nm',
+                  diff: Math.abs(uDist - exactDist), tol: 1.0, fmt: d => d.toFixed(1) + ' nm' }
+            ];
+            rows.forEach(r => { r.ok = r.diff <= r.tol; });
+
+            showResult(rows);
+        }
+
+        function showBanner(kind, iconName, title, text) {
+            $('banner').className = 'banner ' + kind;
+            $('bannerIcon').innerHTML = icon(iconName);
+            $('bannerTitle').textContent = title;
+            $('bannerText').textContent = text;
+        }
+
+        function showResult(rows) {
+            const correct = rows.filter(r => r.ok).length;
+            const wrong = rows.filter(r => !r.ok).map(r => r.name);
+            if (wrong.length === 0) {
+                showBanner('ok', 'check-circle', 'ผ่านการตรวจสอบ! ถูกทั้ง 3 คำตอบ', 'คำตอบของคุณอยู่ในช่วงที่ยอมรับได้ตามเกณฑ์มาตรฐาน');
+            } else {
+                showBanner('bad', 'x-circle', 'คำตอบคลาดเคลื่อนเกินกำหนด', `ถูก ${correct} จาก 3 คำตอบ · ต้องแก้: ${wrong.join(', ')}`);
+            }
+
+            $('resRows').innerHTML = rows.map(r => `
+                <div class="res${r.ok ? '' : ' is-bad'}">
+                    <div class="res-name"><span class="dot ${r.cls}"></span>${r.name}</div>
+                    <div class="kv res-you"><small>คำตอบของคุณ</small><b>${r.you}</b></div>
+                    <div class="kv res-exact"><small>ค่าที่ถูกต้อง</small><b>${r.exact}</b></div>
+                    <div class="kv res-diff"><small>ผลต่าง</small><b>${r.fmt(r.diff)}</b></div>
+                    <span class="badge ${r.ok ? 'ok' : 'bad'}">${icon(r.ok ? 'check' : 'x')}${r.ok ? 'ถูก' : 'ผิด'}</span>
+                </div>`).join('');
+
+            reveal($('result'));
         }
 
         function clearAll() {
-            const inputs = ['latADeg','latAMin','longADeg','longAMin','latBDeg','latBMin','longBDeg','longBMin','userCourse','userDist'];
-            inputs.forEach(id => document.getElementById(id).value = '');
-            document.getElementById('feedback').classList.add('hidden');
+            $('checker').reset(); // ล้างทุกช่อง และคืนค่า N / E
+            clearErrors();
+            $('result').hidden = true;
         }
+
+        $('checker').addEventListener('submit', e => { e.preventDefault(); checkAnswers(); });
+        $('btnClear').addEventListener('click', clearAll);
     </script>
 </body>
 </html>
